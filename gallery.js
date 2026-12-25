@@ -1,6 +1,32 @@
 (()=>{
 const names=['春日骑行','树下小憩','夏日喷泉','街头乐队','湖畔散步','银杏咖啡馆','圣诞窗灯','巴黎雪景','城市夜路','烟花音乐节','万家灯火']
-const group=[0,0,1,1,1,2,3,3],src=i=>'art/'+i+'.jpg'
+const group=[0,0,1,1,1,2,3,3],src=(i,size=320)=>'art/'+i+'-'+size+'.webp'
+const pages=new Map()
+function getPage(id,front){
+ let page=pages.get(id)
+ if(!page){
+  page=document.createElement('div')
+  page.className='leaf';page.dataset.id=id
+  const img=new Image()
+  img.alt=names[id];img.draggable=false;img.decoding='async'
+  img.fetchPriority=front?'high':'low'
+  img.onerror=()=>{img.onerror=null;img.src='art/'+id+'.jpg'}
+  img.src=src(id)
+  page.append(img);pages.set(id,page)
+ }
+ const img=page.firstChild
+ img.fetchPriority=front?'high':'low'
+ if(front && !page.upgrading && w*devicePixelRatio>320 && !img.src.endsWith('-960.webp')){
+  page.upgrading=true
+  img.decode().then(async()=>{
+   const hd=new Image()
+   hd.src=src(id,960)
+   await hd.decode()
+   img.src=hd.src
+  }).catch(()=>{}).finally(()=>page.upgrading=false)
+ }
+ return page
+}
 const card=document.createElement('section'),album=document.createElement('dialog')
 card.id='artCard'
 card.innerHTML='<button aria-label="展开四季画册"><img></button><div class="row"><span></span>'+icon('expand')+'</div>'
@@ -16,7 +42,12 @@ function refresh(){
  if(!night&&group[chosen]!==season)chosen=group.indexOf(season)
  if(album.open)return
  start=night?8:0;total=night?3:8;index=chosen-start
- thumb.src=src(chosen);thumb.alt=names[chosen]
+ thumb.onerror=()=>{thumb.onerror=null;thumb.src='art/'+chosen+'.jpg'}
+ if(thumb.getAttribute('src')!==src(chosen))thumb.src=src(chosen)
+ thumb.alt=names[chosen]
+ const next=start+num(index+1)
+ thumb.onload=()=>{if(!navigator.connection?.saveData)getPage(next,false)}
+ if(thumb.complete)thumb.onload()
  $('#artCard span').textContent=(night?'夜景':seasons[season]+'日')+' · '+names[chosen]
 }
 new MutationObserver(refresh).observe(document.body,{attributes:true,attributeFilter:['data-season','class']})
@@ -31,15 +62,13 @@ function layout(){
  draw(progress)
 }
 function build(){
- book.replaceChildren()
+ const visible=[]
  const count=total===3?3:Math.min(6,total)
  for(let k=0;k<count;k++){
  const offset=k%2?1+(k>>1):-(k>>1),id=num(index+offset)+start
- const page=document.createElement('div')
- page.className='leaf';page.dataset.id=id
- const img=new Image();img.src=src(id);img.alt=names[id];img.draggable=false
- page.append(img);book.append(page)
+ visible.push(getPage(id,k<2))
  }
+ book.replaceChildren(...visible)
  $('.folioNav output').textContent=String(index+1).padStart(2,'0')+' / '+String(total).padStart(2,'0')+'　'+names[start+index]
  draw(progress)
 }
@@ -97,7 +126,7 @@ function flight(reverse){
 async function open(){
  scroll=scrollY;busy=true;progress=0;tilt=0
  $('.folioBar span').textContent=start?'夜色画册':'四季画册'
- album.className='travel';album.showModal();build();layout()
+ album.className='travel';album.showModal();layout();build()
  await flight(false)
  album.className=''
  tween(370,t=>draw(.5*(1-t)),()=>busy=false)
