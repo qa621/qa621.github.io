@@ -211,3 +211,4 @@ html:has(#album[open]){overflow:hidden}
 .travel #sheets,.travel #ground,.travel .folioNav{visibility:hidden}
 @media(max-height:520px){#album>small{display:none}.folioNav{bottom:0}.folioBar{top:0}}
 
+#account[hidden]{display:none!important}

@@ -1,3 +1,4 @@
+const publicSite=!['127.0.0.1','localhost'].includes(location.hostname)
 let state={},reply=null
 const home='https://blog.csdn.net/2601_97249039/article/details/'
 let feed=JSON.parse(ls.feed||'null')||[{id:'172503269',title:'bonfire骑士 · 阅读我的 CSDN 原文'}]
@@ -13,6 +14,7 @@ if(!items.length)throw Error('未读取到公开订阅')
 feed=[...new Map([...feed,...items].map(x=>[x.id,x])).values()].reverse();ls.feed=JSON.stringify(feed);render();$('#status').textContent='已更新本机缓存'
 }catch(e){msg.textContent='同步失败，保留原文链接 · '+e.message}}
 async function api(op,params={}){
+if(publicSite){state={user:null,comments:[],links:[]};return}
 let r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op,...params})})
 let x=await r.json()
 if(x.error){if($('#error'))$('#error').textContent=x.error;else alert(x.error);throw Error(x.error)}
@@ -68,6 +70,7 @@ theme(false);api('state').then(render).catch(()=>main.textContent='请启动本�
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
 
 // Opening scene
+if(publicSite)footer.textContent='© Qiu · 四季小站'
 const intro=document.createElement('dialog')
 intro.id='intro'
 document.body.append(intro)
@@ -346,4 +349,5 @@ seasonView()
 window.addEventListener('pageshow',seasonView)
 
 setInterval(()=>{if((!ls.season||ls.season==='-1')&&Number(document.body.dataset.season)!==monthSeason())seasonView()},60000)
+
 
