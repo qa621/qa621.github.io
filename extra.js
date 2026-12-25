@@ -46,8 +46,13 @@ if(page==='4')$('main .box').remove()
 if(page==='5')main.querySelectorAll('input,button').forEach(e=>e.remove())
 if($('article'))$('article .row').querySelectorAll('button').forEach(e=>e.remove())
 }
-if($('article'))discussion(Number(page.slice(1)))
+if(!publicSite&&$('article'))discussion(Number(page.slice(1)))
 $('aside').insertAdjacentHTML('beforeend','<div class="box"><h3>CSDN · bonfire骑士</h3>'+feedResults()+'<button class="soft" onclick="syncFeed()">同步文章</button><small id="status"></small></div>')
+if(publicSite){
+ $('#account').hidden=true
+ document.querySelectorAll('[onclick="syncFeed()"]').forEach(el=>el.remove())
+ if(page==='5'&&!links().length)main.querySelector('h2').insertAdjacentHTML('afterend','<p>暂无友链</p>')
+}
 if($('.tabs')&&page==='0')$('.tabs').insertAdjacentHTML('beforeend','<button id="shuffle" onclick="randomPost()" aria-label="随机阅读">'+icon('shuffle')+'</button>')
 main.querySelectorAll('.chip').forEach(el=>el.onclick=e=>{e.preventDefault();searchBox();let input=$('dialog input');input.value=el.textContent.slice(2);results(input.value)})
 }
@@ -70,7 +75,7 @@ theme(false);api('state').then(render).catch(()=>main.textContent='请启动本�
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
 
 // Opening scene
-if(publicSite)footer.textContent='© Qiu · 四季小站'
+if(publicSite)$('footer').textContent='© Qiu · 四季小站'
 const intro=document.createElement('dialog')
 intro.id='intro'
 document.body.append(intro)
