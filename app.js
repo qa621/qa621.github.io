@@ -1,7 +1,7 @@
 const $=s=>document.querySelector(s), main=$('main'),dlg=$('dialog'),ls=localStorage
 const icon=n=>'<i data-lucide="'+n+'"></i>',paint=()=>lucide.createIcons()
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
-function clean(s){return DOMPurify.sanitize(s,{ALLOWED_TAGS:['b','strong','i','em','u','p','div','br','h2','ul','li','pre','blockquote','img'],ALLOWED_ATTR:['src']})}
+function clean(s){return DOMPurify.sanitize(s,{ALLOWED_TAGS:['b','strong','i','em','u','p','div','br','h2','ul','li','pre','blockquote','img','h1','h3','h4','h5','h6','a','code','ol','hr','del','table','thead','tbody','tr','th','td'],ALLOWED_ATTR:['src','href','alt','title']})}
 function plain(s){let t=document.createElement('template');t.innerHTML=clean(s);return t.content.textContent}
 const names=['首页','博客','学习空间','游戏工坊','动态','友链','关于我'],icons=['house','notebook-text','book-open','gamepad-2','coffee','link','user'],types=['学习笔记','游戏开发','生活随笔','学习资料','动态','游戏作品']
 let posts=[
@@ -31,6 +31,7 @@ else if(page==='3')tabs(['灵感与开发日志','游戏作品'],[[1],[5]])
 else if(page==='4')main.innerHTML='<div class="box"><h2>学习动态</h2><textarea placeholder="今天学了什么？"></textarea><button class="primary" onclick="moment()">发布动态</button></div>'+list(posts.filter(p=>p.k===4))
 else if(page==='5')main.innerHTML='<div class="box"><h2>友情链接</h2>'+links().map(x=>'<a class="result" rel="noopener" target="_blank" href="'+esc(x.url)+'">'+esc(x.title)+' ↗</a>').join('')+'<input id="friend" placeholder="站点名称"><input id="url" placeholder="https://"><button class="primary" onclick="addLink()">添加友链</button></div>'
 else if(page==='6')main.innerHTML='<div class="box"><h2>你好，我是 Qiu</h2>智能科学与技术专业大一学生。喜欢安静的像素世界，想做一个让人记住的小游戏。<p>大一上 · C++ 基础与程序设计</p><p>下一步 · Godot 场景与交互原型</p><button class="soft" onclick="syncFeed()">同步 CSDN 文章</button></div>'
+else if(page==='drafts'&&state.user?.admin)draftList()
 else if(page==='write'&&state.user?.admin)editor()
 else {let p=posts.find(x=>'p'+x.id===page);main.innerHTML=p?'<article class="box">'+detail(p)+'<div class="row"><button class="soft" onclick="editor('+p.id+')">编辑</button><button onclick="removePost('+p.id+')">删除</button><a href="#0">返回首页</a></div></article>':'内容不存在'}
 enhance();paint()}
@@ -49,22 +50,8 @@ async function moment(){
  if(await persist([{id:Date.now(),title:v.slice(0,18),body,date:today(),k:4,img:1,tags:$('#momentTags')?.value.trim()||''},...posts]))render()
  }finally{btn.disabled=false}
 }
-let key,editing
-function editor(id){editing=id;key=state.user.name+':draft'+(id??'new');let p=JSON.parse(ls[key]||'null')||posts.find(p=>p.id===id)||{title:'',tags:'',body:'',k:0,img:1}
-main.innerHTML='<div class="box" id="editor"><h2>写文章</h2><input id="title" placeholder="文章标题"><div class="row"><select id="kind">'+types.map(x=>'<option>'+x+'</option>').join('')+'</select><select id="cover"><option>窗边</option><option>书桌</option><option>雪天</option></select></div><input id="tags" placeholder="标签，用空格分隔"><div class="row flow">'+['bold','italic','underline','heading-2','list','code'].map((x,i)=>'<button aria-label="'+x+'" onmousedown="event.preventDefault()" onclick="formatText('+i+')">'+icon(x)+'</button>').join('')+'<label>图片<input type="file" hidden accept="image/*" onchange="insertPic(this)"></label></div><div contenteditable id="body"></div><div class="row flow"><button onclick="save()">保存草稿</button><button class="soft" onclick="modal(detail(read()))">预览</button><button class="primary" onclick="publish()">'+(cloud?'发布':'本地发布')+'</button><small id="state"></small></div></div>'
-$('#title').value=p.title;$('#tags').value=p.tags;$('#kind').selectedIndex=p.k;$('#cover').selectedIndex=p.img;$('#body').innerHTML=clean(p.body);$('#editor').oninput=save;paint()}
-function formatText(i){$('#body').focus();document.execCommand(['bold','italic','underline','formatBlock','insertUnorderedList','formatBlock'][i],false,i===3?'h2':i===5?'pre':null);save()}
-async function insertPic(el){let f=el.files[0];if(!f)return
-if(cloud){
- const body=$('#body')
- try{const url=await uploadImage(f);if(!body.isConnected)return;body.focus();document.execCommand('insertImage',false,url);save()}catch(e){alert(e.message)}
- return
-}
-if(f.size>800000)return alert('请选择小于 800 KB 的图片');let r=new FileReader();r.onload=()=>{$('#body').focus();document.execCommand('insertImage',false,r.result);save()};r.readAsDataURL(f)}
-function read(){return {id:editing??Date.now(),title:$('#title').value.trim(),tags:$('#tags').value.trim(),body:clean($('#body').innerHTML),k:$('#kind').selectedIndex,img:$('#cover').selectedIndex,date:today()}}
-function save(){try{ls[key]=JSON.stringify(read());$('#state').textContent='草稿已保存'}catch{$('#state').textContent='空间不足，未保存'}}
-async function publish(){let p=read();if(!p.title||!p.body)return alert('请填写标题和正文');if(await persist([p,...posts.filter(x=>x.id!==editing)])){ls.removeItem(key);if(location.hash==='#p'+p.id)render();else location.hash='p'+p.id}}
 window.onhashchange=()=>{filter=0;render();scrollTo(0,0)}
 
 $('nav').onclick=()=>$('nav').classList.remove('open')
+
 

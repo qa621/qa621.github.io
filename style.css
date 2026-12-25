@@ -212,3 +212,17 @@ html:has(#album[open]){overflow:hidden}
 @media(max-height:520px){#album>small{display:none}.folioNav{bottom:0}.folioBar{top:0}}
 
 #account[hidden]{display:none!important}
+#editor [hidden]{display:none!important}
+#editor h2{margin:0 auto 0 0}
+#editor label{cursor:pointer}
+#state{color:var(--accent);font-size:13px}
+#md{font:15px/1.75 Consolas,monospace;resize:vertical}
+#body img{max-width:100%}
+#live{margin:16px 0;border-block:1px solid var(--line);padding:20px 0}
+#editor .flow{margin:12px 0}
+.body a{text-decoration:underline;color:var(--accent)}
+.body table{display:block;overflow:auto;border-collapse:collapse}
+.body td,.body th{border:1px solid var(--line);padding:6px}
+.body blockquote{border-left:3px solid var(--accent);margin:12px 0;padding-left:14px}
+#saved button{overflow-wrap:anywhere;min-width:0}
+#saved button:last-child{margin-left:auto;flex:none}

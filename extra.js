@@ -59,7 +59,7 @@ if(publicSite){
  document.querySelectorAll('[onclick="syncFeed()"]').forEach(el=>el.remove())
  if(page==='5'&&!links().length)main.querySelector('h2').insertAdjacentHTML('afterend','<p>暂无友链</p>')
 }
-cloudControls()
+cloudControls();studioControls()
 if($('.tabs')&&page==='0')$('.tabs').insertAdjacentHTML('beforeend','<button id="shuffle" onclick="randomPost()" aria-label="随机阅读">'+icon('shuffle')+'</button>')
 main.querySelectorAll('.chip').forEach(el=>el.onclick=e=>{e.preventDefault();searchBox();let input=$('dialog input');input.value=el.textContent.slice(2);results(input.value)})
 }
@@ -361,5 +361,6 @@ seasonView()
 window.addEventListener('pageshow',seasonView)
 
 setInterval(()=>{if((!ls.season||ls.season==='-1')&&Number(document.body.dataset.season)!==monthSeason())seasonView()},60000)
+
 
 
