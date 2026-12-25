@@ -1,0 +1,1 @@
+{"private":true,"scripts":{"start":"node server.cjs","test":"node test.cjs"},"devDependencies":{"playwright":"^1.55.0","sharp":"^0.34.3"}}
