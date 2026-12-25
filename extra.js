@@ -14,6 +14,7 @@ if(!items.length)throw Error('未读取到公开订阅')
 feed=[...new Map([...feed,...items].map(x=>[x.id,x])).values()].reverse();ls.feed=JSON.stringify(feed);render();$('#status').textContent='已更新本机缓存'
 }catch(e){msg.textContent='同步失败，保留原文链接 · '+e.message}}
 async function api(op,params={}){
+if(cloud)return cloudApi(op,params)
 if(publicSite){state={user:null,comments:[],links:[]};return}
 let r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op,...params})})
 let x=await r.json()
@@ -21,6 +22,7 @@ if(x.error){if($('#error'))$('#error').textContent=x.error;else alert(x.error);t
 state=x;if(x.posts)posts=x.posts
 }
 function account(){
+if(cloud&&!state.user)return githubLogin()
 if(state.user)return modal('<h2>'+esc(state.user.name)+'</h2><p>'+(state.user.admin?'站长 · 可以管理文章和评论':'读者 · 可以参与讨论')+'</p><button class="primary" onclick="auth(this)" value="logout">退出登录</button>')
 modal('<h2>小站通行证</h2><p>'+(state.first?'本机首个注册账号将成为站长，请先注册。':'使用本站账号参与讨论')+'</p><input id="nick" placeholder="用户名（2–24 字）"><input id="pass" type="password" placeholder="密码（至少 8 位）"><p id="error"></p><div class="row"><button class="primary" value="login" onclick="auth(this)">登录</button><button class="soft" value="register" onclick="auth(this)">注册</button></div>')}
 async function auth(btn){try{await api(btn.value,{name:$('#nick')?.value.trim(),password:$('#pass')?.value});if(!state.user)location.hash='0';render()}catch{}}
@@ -30,14 +32,18 @@ reply=null
 main.insertAdjacentHTML('beforeend','<section class="box" id="thread"><h3>评论 · '+items.filter(c=>c.body).length+'</h3>'+(u?'<textarea id="say" maxlength="1000" placeholder="写下你的想法…"></textarea><div class="row"><button class="primary" onclick="talk()">发表评论</button><button id="cancel" hidden onclick="targetReply(null)">取消回复</button></div>':'<button class="soft" onclick="account()">登录后评论</button>')+items.sort((a,b)=>Number(!!b.pin)-Number(!!a.pin)||b.time-a.time).map(c=>{
 let parent=items.find(x=>x.id===c.parent)
 let act=(op,label)=>'<button data-id="'+c.id+'" data-op="'+op+'">'+label+'</button>'
-return !c.body?'':'<div class="result"><strong>'+esc(c.name)+'</strong> '+(c.admin?'站长 ':'')+(c.pin?' · 置顶':'')+' <small>'+new Date(c.time).toLocaleString()+'</small><p>'+(parent?'回复 @'+esc(parent.name)+' · ':'')+esc(c.body)+'</p><div class="row flow">'+act('like',(c.likes.includes(u?.name)?'♥ ':'♡ ')+c.likes.length)+(u?act('reply','回复'):'')+(u?.admin?act('pin',c.pin?'取消置顶':'置顶'):'')+(u?.admin||u?.name===c.name?act('delete','删除'):'')+'</div></div>'
+return !c.body?'':'<div class="result"><strong>'+esc(c.name)+'</strong> '+(c.admin?'站长 ':'')+(c.pin?' · 置顶':'')+' <small>'+new Date(c.time).toLocaleString()+'</small><p>'+(parent?'回复 @'+esc(parent.name)+' · ':'')+esc(c.body)+'</p><div class="row flow">'+act('like',(c.likes.includes(u?.name)?'♥ ':'♡ ')+c.likes.length)+(u?act('reply','回复'):'')+(u?.admin?act('pin',c.pin?'取消置顶':'置顶'):'')+(u?.admin||(cloud?u?.id===c.author:u?.name===c.name)?act('delete','删除'):'')+'</div></div>'
 }).join('')+'</section>')
 $('#thread').onclick=async e=>{let {op,id}=e.target.dataset;if(!op)return;if(!u)return account();if(op==='reply')return targetReply(id);if(op==='delete'&&!confirm('删除这条评论？'))return;let draft=$('#say').value,last=reply;await api(op,{id});render();$('#say').value=draft;if(last)targetReply(last)}
 }
 function targetReply(id){reply=id;$('#cancel').hidden=!id;$('#say').placeholder=id?'回复 @'+state.comments.find(c=>c.id===id).name:'写下你的想法…';$('#say').focus()}
-async function talk(){await api('comment',{post:Number(page.slice(1)),body:$('#say').value,parent:reply});render();$('#thread').scrollIntoView({block:'center'})}
+async function talk(){await api('comment',{post:page==='board'?-1:Number(page.slice(1)),body:$('#say').value,parent:reply});render();$('#thread').scrollIntoView({block:'center'})}
 function enhance(){
 if(page==='2'&&!filter)library()
+if(cloud&&!state.offline){
+ if(page==='board'){main.innerHTML='<div class="box"><h2>留言板</h2>欢迎留下你的想法或游戏灵感。</div>';discussion(-1)}
+ else if(page==='0'||page==='6') $('aside').insertAdjacentHTML('beforeend','<a class="box row" href="#board">留言板 ↗</a>')
+}
 let admin=state.user?.admin
 $('#account').textContent=state.user?.name||'登录'
 $('.tools a').hidden=!admin
@@ -46,13 +52,14 @@ if(page==='4')$('main .box').remove()
 if(page==='5')main.querySelectorAll('input,button').forEach(e=>e.remove())
 if($('article'))$('article .row').querySelectorAll('button').forEach(e=>e.remove())
 }
-if(!publicSite&&$('article'))discussion(Number(page.slice(1)))
+if((!publicSite||cloud&&!state.offline)&&$('article'))discussion(Number(page.slice(1)))
 $('aside').insertAdjacentHTML('beforeend','<div class="box"><h3>CSDN · bonfire骑士</h3>'+feedResults()+'<button class="soft" onclick="syncFeed()">同步文章</button><small id="status"></small></div>')
 if(publicSite){
- $('#account').hidden=true
+ $('#account').hidden=!cloud
  document.querySelectorAll('[onclick="syncFeed()"]').forEach(el=>el.remove())
  if(page==='5'&&!links().length)main.querySelector('h2').insertAdjacentHTML('afterend','<p>暂无友链</p>')
 }
+cloudControls()
 if($('.tabs')&&page==='0')$('.tabs').insertAdjacentHTML('beforeend','<button id="shuffle" onclick="randomPost()" aria-label="随机阅读">'+icon('shuffle')+'</button>')
 main.querySelectorAll('.chip').forEach(el=>el.onclick=e=>{e.preventDefault();searchBox();let input=$('dialog input');input.value=el.textContent.slice(2);results(input.value)})
 }

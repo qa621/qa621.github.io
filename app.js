@@ -38,13 +38,29 @@ function detail(p){return '<h2>'+esc(p.title)+'</h2><small>'+types[p.k]+' · '+e
 async function persist(arr){await api('posts',{posts:arr});return true}
 async function removePost(id){if(confirm('确认删除？')&&await persist(posts.filter(p=>p.id!==id)))location.hash='0'}
 const today=()=>new Date().toLocaleDateString('sv-SE')
-async function moment(){let v=$('textarea').value.trim();if(v&&await persist([{id:Date.now(),title:v.slice(0,18),body:esc(v),date:today(),k:4,img:1,tags:''},...posts]))render()}
+async function moment(){
+ const v=$('textarea').value.trim()
+ if(!v)return alert('请输入动态内容')
+ const btn=$('main .primary');btn.disabled=true
+ try{
+ let body=esc(v).replaceAll('\n','<br>')
+ let file=$('#momentPic')?.files[0]
+ if(file){try{body+='<br><img src="'+await uploadImage(file)+'">'}catch(e){alert(e.message);return}}
+ if(await persist([{id:Date.now(),title:v.slice(0,18),body,date:today(),k:4,img:1,tags:$('#momentTags')?.value.trim()||''},...posts]))render()
+ }finally{btn.disabled=false}
+}
 let key,editing
 function editor(id){editing=id;key=state.user.name+':draft'+(id??'new');let p=JSON.parse(ls[key]||'null')||posts.find(p=>p.id===id)||{title:'',tags:'',body:'',k:0,img:1}
-main.innerHTML='<div class="box" id="editor"><h2>写文章</h2><input id="title" placeholder="文章标题"><div class="row"><select id="kind">'+types.map(x=>'<option>'+x+'</option>').join('')+'</select><select id="cover"><option>窗边</option><option>书桌</option><option>雪天</option></select></div><input id="tags" placeholder="标签，用空格分隔"><div class="row flow">'+['bold','italic','underline','heading-2','list','code'].map((x,i)=>'<button aria-label="'+x+'" onmousedown="event.preventDefault()" onclick="formatText('+i+')">'+icon(x)+'</button>').join('')+'<label>图片<input type="file" hidden accept="image/*" onchange="insertPic(this)"></label></div><div contenteditable id="body"></div><div class="row flow"><button onclick="save()">保存草稿</button><button class="soft" onclick="modal(detail(read()))">预览</button><button class="primary" onclick="publish()">本地发布</button><small id="state"></small></div></div>'
+main.innerHTML='<div class="box" id="editor"><h2>写文章</h2><input id="title" placeholder="文章标题"><div class="row"><select id="kind">'+types.map(x=>'<option>'+x+'</option>').join('')+'</select><select id="cover"><option>窗边</option><option>书桌</option><option>雪天</option></select></div><input id="tags" placeholder="标签，用空格分隔"><div class="row flow">'+['bold','italic','underline','heading-2','list','code'].map((x,i)=>'<button aria-label="'+x+'" onmousedown="event.preventDefault()" onclick="formatText('+i+')">'+icon(x)+'</button>').join('')+'<label>图片<input type="file" hidden accept="image/*" onchange="insertPic(this)"></label></div><div contenteditable id="body"></div><div class="row flow"><button onclick="save()">保存草稿</button><button class="soft" onclick="modal(detail(read()))">预览</button><button class="primary" onclick="publish()">'+(cloud?'发布':'本地发布')+'</button><small id="state"></small></div></div>'
 $('#title').value=p.title;$('#tags').value=p.tags;$('#kind').selectedIndex=p.k;$('#cover').selectedIndex=p.img;$('#body').innerHTML=clean(p.body);$('#editor').oninput=save;paint()}
 function formatText(i){$('#body').focus();document.execCommand(['bold','italic','underline','formatBlock','insertUnorderedList','formatBlock'][i],false,i===3?'h2':i===5?'pre':null);save()}
-function insertPic(el){let f=el.files[0];if(!f)return;if(f.size>800000)return alert('请选择小于 800 KB 的图片');let r=new FileReader();r.onload=()=>{$('#body').focus();document.execCommand('insertImage',false,r.result);save()};r.readAsDataURL(f)}
+async function insertPic(el){let f=el.files[0];if(!f)return
+if(cloud){
+ const body=$('#body')
+ try{const url=await uploadImage(f);if(!body.isConnected)return;body.focus();document.execCommand('insertImage',false,url);save()}catch(e){alert(e.message)}
+ return
+}
+if(f.size>800000)return alert('请选择小于 800 KB 的图片');let r=new FileReader();r.onload=()=>{$('#body').focus();document.execCommand('insertImage',false,r.result);save()};r.readAsDataURL(f)}
 function read(){return {id:editing??Date.now(),title:$('#title').value.trim(),tags:$('#tags').value.trim(),body:clean($('#body').innerHTML),k:$('#kind').selectedIndex,img:$('#cover').selectedIndex,date:today()}}
 function save(){try{ls[key]=JSON.stringify(read());$('#state').textContent='草稿已保存'}catch{$('#state').textContent='空间不足，未保存'}}
 async function publish(){let p=read();if(!p.title||!p.body)return alert('请填写标题和正文');if(await persist([p,...posts.filter(x=>x.id!==editing)])){ls.removeItem(key);if(location.hash==='#p'+p.id)render();else location.hash='p'+p.id}}
