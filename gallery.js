@@ -1,22 +1,23 @@
 (()=>{
-const names=['春日骑行','树下小憩','夏日喷泉','街头乐队','湖畔散步','银杏咖啡馆','圣诞窗灯','巴黎雪景','城市夜路','烟花音乐节','万家灯火']
-const group=[0,0,1,1,1,2,3,3],src=(i,size=320)=>'art/'+i+'-'+size+'.webp'
+let entries=[],project=false,night=false,origin
+const src=(i,size=320)=>imageFor(entries[i],size)
 const pages=new Map()
 function getPage(id,front){
- let page=pages.get(id)
+ const key=entries[id].id+"|"+src(id);let page=pages.get(key)
+ if(page)page.dataset.id=id
  if(!page){
   page=document.createElement('div')
   page.className='leaf';page.dataset.id=id
   const img=new Image()
-  img.alt=names[id];img.draggable=false;img.decoding='async'
+  img.alt=entries[id].title;img.draggable=false;img.decoding='async'
   img.fetchPriority=front?'high':'low'
-  img.onerror=()=>{img.onerror=null;img.src='art/'+id+'.jpg'}
+  img.onerror=()=>{img.onerror=null;img.src='art/'+entries[id].id+'.jpg'}
   img.src=src(id)
-  page.append(img);pages.set(id,page)
+  page.append(img);pages.set(key,page)
  }
  const img=page.firstChild
  img.fetchPriority=front?'high':'low'
- if(front && !page.upgrading && w*devicePixelRatio>320 && !img.src.endsWith('-960.webp')){
+ if(front && !page.upgrading && w*devicePixelRatio>320 && img.getAttribute('src')!==src(id,960)){
   page.upgrading=true
   img.decode().then(async()=>{
    const hd=new Image()
@@ -37,21 +38,24 @@ document.body.append(album)
 const book=$('#sheets'),thumb=$('#artCard img'),reduced=matchMedia('(prefers-reduced-motion:reduce)')
 let start,total,index,drag,raf,progress=0,w,h,busy=false,scroll,tilt=0
 function refresh(){
- const season=Number(document.body.dataset.season),night=document.body.classList.contains('dark')
- let chosen=night?Number(ls.nightArt||10):Number(ls.dayArt)
- if(!night&&group[chosen]!==season)chosen=group.indexOf(season)
- if(album.open)return
- start=night?8:0;total=night?3:8;index=chosen-start
- thumb.onerror=()=>{thumb.onerror=null;thumb.src='art/'+chosen+'.jpg'}
- if(thumb.getAttribute('src')!==src(chosen))thumb.src=src(chosen)
- thumb.alt=names[chosen]
- const next=start+num(index+1)
- thumb.onload=()=>{if(!navigator.connection?.saveData)getPage(next,false)}
- if(thumb.complete)thumb.onload()
- $('#artCard span').textContent=(night?'夜景':seasons[season]+'日')+' · '+names[chosen]
+ if(album.open||!window.hubReady)return
+ night=document.body.classList.contains('dark')
+ const season=+document.body.dataset.season
+ entries=folioItems(false).filter(x=>night?x.season===4:x.season!==4)
+ start=0;total=entries.length
+ const chosen=ls[night?'nightArt':'dayArt']
+ index=entries.findIndex(x=>String(x.id)===chosen&&(night||x.season===season))
+ if(index<0)index=Math.max(0,entries.findIndex(x=>x.season===(night?4:season)))
+ const art=entries[index]
+ thumb.src=src(index);thumb.alt=art.title
+ $('#artCard span').textContent=(night?'夜景':seasons[art.season]+'日')+' · '+art.title
+ const mini=$('#miniArt');if(mini)mini.src=thumb.src
+ if(!navigator.connection?.saveData)getPage(num(index+1),false)
 }
+window.refreshArt=refresh
 new MutationObserver(refresh).observe(document.body,{attributes:true,attributeFilter:['data-season','class']})
-refresh()
+
+
 function num(n){return (n+total)%total}
 function layout(){
  const narrow=innerWidth<680
@@ -69,7 +73,9 @@ function build(){
  visible.push(getPage(id,k<2))
  }
  book.replaceChildren(...visible)
- $('.folioNav output').textContent=String(index+1).padStart(2,'0')+' / '+String(total).padStart(2,'0')+'　'+names[start+index]
+ $('.folioNav output').textContent=String(index+1).padStart(2,'0')+' / '+String(total).padStart(2,'0')+'　'+entries[index].title
+ $('#album>small').innerHTML=project?'<button class="soft" id="moreProject">项目详情 ↗</button>':esc(entries[index].bio||'左右拖动翻页 · 点击画面选用 · Esc 返回')
+ if(project)$('#moreProject').onclick=()=>exit(index)
  draw(progress)
 }
 // Each pair of outward faces is linked by a return fold of the same width.
@@ -105,7 +111,7 @@ function tween(ms,update,done){
  raf=requestAnimationFrame(step)
 }
 function move(dir){
- if(busy||drag)return
+ if(busy||drag||total===1)return
  busy=true
  const from=progress
  let swapped=false
@@ -116,16 +122,21 @@ function move(dir){
  },()=>{busy=false;draw(0)})
 }
 function flight(reverse){
- const box=thumb.getBoundingClientRect(),img=thumb.cloneNode()
+ const box=origin.getBoundingClientRect(),img=origin.cloneNode()
  img.className='flying';album.append(img)
  const a={left:box.left+'px',top:box.top+'px',width:box.width+'px',height:box.height+'px'}
  const b={left:(innerWidth-w)/2+'px',top:(innerHeight-h)/2+'px',width:w+'px',height:h+'px'}
  const anim=img.animate(reverse?[b,a]:[a,b],{duration:reduced.matches?0:370,easing:'ease-in-out',fill:'both'})
  return anim.finished.then(()=>img.remove())
 }
-async function open(){
+window.showAlbum=async function open(isProject=false,el=thumb){
+ if(album.open)return
+ refresh();origin=el;project=isProject
+ if(project){entries=folioItems(true).filter(x=>!x.hidden);index=0;total=entries.length}
+ if(!total)return
+ album.dataset.count=total
  scroll=scrollY;busy=true;progress=0;tilt=0
- $('.folioBar span').textContent=start?'夜色画册':'四季画册'
+ $('.folioBar span').textContent=project?'项目画册':night?'夜色画册':'四季画册'
  album.className='travel';album.showModal();layout();build()
  await flight(false)
  album.className=''
@@ -134,21 +145,24 @@ async function open(){
 async function exit(id){
  if(album.className==='travel')return
  cancelAnimationFrame(raf);drag=null;busy=true
- if(id!=null){
- if(start)ls.nightArt=id
- else{ls.dayArt=id;ls.season=group[id];seasonView()}
- thumb.src=src(id)
+ const selected=entries[id]
+ if(selected&&!project){
+ ls[night?'nightArt':'dayArt']=selected.id
+ if(!night){ls.season=selected.season;seasonView()}
+ origin.src=src(id)
  }
  album.className='travel'
  await flight(true)
  album.close();refresh();scrollTo(0,scroll);busy=false
+ if(selected&&project)projectDetail(selected)
 }
-$('#artCard button').onclick=open
+$('#artCard button').onclick=()=>showAlbum()
 $('.folioBar button').onclick=()=>exit()
 album.oncancel=e=>{e.preventDefault();exit()}
 $('.folioNav button').onclick=()=>move(-1)
 $('.folioNav button:last-child').onclick=()=>move(1)
 album.onkeydown=e=>{
+ if(e.target.closest('#moreProject')&&e.key==='Enter')return
  if(['ArrowLeft','ArrowRight','Enter'].includes(e.key)){
  e.preventDefault();if(!busy)e.key==='Enter'?exit(start+index):move(e.key==='ArrowRight'?1:-1)
  }}
@@ -161,7 +175,7 @@ album.onpointerdown=e=>{
 album.onpointermove=e=>{
  if(busy)return
  if(!drag){if(!reduced.matches){tilt=(e.clientX/innerWidth-.5)*5;draw(0)}return}
- if(drag.id===e.pointerId)draw(Math.max(-.48,Math.min(.48,(drag.x-e.clientX)/(w*1.4))))
+ if(total>1&&drag.id===e.pointerId)draw(Math.max(-.48,Math.min(.48,(drag.x-e.clientX)/(w*1.4))))
 }
 album.onpointerup=e=>{
  if(!drag||drag.id!==e.pointerId)return

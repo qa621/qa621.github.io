@@ -57,9 +57,9 @@ $('aside').insertAdjacentHTML('beforeend','<div class="box"><h3>CSDN · bonfire�
 if(publicSite){
  $('#account').hidden=!cloud
  document.querySelectorAll('[onclick="syncFeed()"]').forEach(el=>el.remove())
- if(page==='5'&&!links().length)main.querySelector('h2').insertAdjacentHTML('afterend','<p>暂无友链</p>')
+
 }
-cloudControls();studioControls()
+cloudControls();studioControls();personalize()
 if($('.tabs')&&page==='0')$('.tabs').insertAdjacentHTML('beforeend','<button id="shuffle" onclick="randomPost()" aria-label="随机阅读">'+icon('shuffle')+'</button>')
 main.querySelectorAll('.chip').forEach(el=>el.onclick=e=>{e.preventDefault();searchBox();let input=$('dialog input');input.value=el.textContent.slice(2);results(input.value)})
 }
@@ -77,7 +77,7 @@ else card.style.transform='perspective(950px) translateY(-4px) rotateX('+(-5*y)+
 })
 document.addEventListener('pointerout',e=>{let c=e.target.closest('.post,.profile,.hero');if(c&&!c.contains(e.relatedTarget))c.removeAttribute('style')})
 document.addEventListener('keydown',e=>{if(e.key==='/'&&!dlg.open&&!e.target.closest('input,textarea,[contenteditable]')){e.preventDefault();searchBox()}})
-theme(false);api('state').then(render).catch(()=>main.textContent='请启动本地服务后刷新')
+theme(false);document.addEventListener('DOMContentLoaded',()=>api('state').then(render).catch(()=>main.textContent='请启动本地服务后刷新'))
 
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
 
@@ -127,7 +127,7 @@ function openScene(){
  intro.querySelectorAll('path.ink').forEach(p=>p.classList.remove('ink'))
  soundLabel();intro.showModal();$('#laptop').focus()
 }
-function leave(){run++;sessionStorage.entered='1';intro.close();document.body.animate([{opacity:.1},{opacity:1}],motion.matches?550:0)}
+function leave(){run++;sessionStorage.entered='1';intro.close();location.hash='portal';document.body.animate([{opacity:.1},{opacity:1}],motion.matches?550:0)}
 $('#skip').onclick=$('#enter').onclick=leave
 intro.oncancel=e=>{e.preventDefault();leave()}
 $('#laptop').onclick=async()=>{
@@ -203,6 +203,7 @@ function library(){
  el.t=0;el.className='book';el.ariaLabel=p.title
  el.style.setProperty('--paper',['#446279','#a66550','#567667','#645a78','#814450','#40696d','#97734b'][i%7])
  el.innerHTML='<span class="spine">'+esc(p.title)+'</span><span class="cover">'+jacket(p,i,num)+'</span>'
+ if(p.pos)bindSpine(el,i)
  el.onpointerenter=e=>{if(e.pointerType==='mouse'&&!manual)select(el)}
  el.onpointermove=e=>{if(e.pointerType==='mouse'&&manual&&e.movementX){manual=false;select(el)}}
  el.onpointerleave=e=>{if(e.pointerType==='mouse'&&el===selected&&!manual)select(null)}
@@ -252,7 +253,7 @@ stage.insertAdjacentHTML('beforeend',`<button id="kitten" aria-label="逗逗小�
 <g id="catbody"><path d="M177 144Q177 111 218 128Q249 134 265 180Q278 216 241 214H187Q169 209 177 144"/>
 <ellipse cx="239" cy="190" rx="29" ry="25"/><path d="M198 178L197 208Q183 217 212 215L217 179"/>
 <g id="face"><path d="M157 110L154 79L179 96Q195 91 207 95L230 78L225 112Q238 149 195 151Q143 150 157 110"/>
-<g id="eyes" fill="#f1e9bf"><path d="M161 117Q173 113 180 128Q164 131 161 117M194 128Q204 111 216 116Q212 130 194 128"/><path stroke="#222" stroke-width="4" d="M169 115L171 128M205 116L204 130"/></g>
+<g id="eyes" fill="#f1e9bf"><path id="eyeShape" d="M161 117Q173 113 180 128Q164 131 161 117M194 128Q204 111 216 116Q212 130 194 128"/><clipPath id="sockets"><use href="#eyeShape"/></clipPath><g clip-path="url(#sockets)"><path id="pupils" stroke="#222" stroke-width="4" d="M169 109L171 135M205 109L204 135"/></g></g>
 <path stroke="#c5b8a4" fill="none" d="M182 135l4 2 4-2M172 134l-30 -4m30 9-28 7m57-12 37-6m-37 11 36 5"/>
 <path id="tongue" fill="#dc988e" d="M179 144q3 19 11 0"/></g>
 <path id="paw" d="M200 173Q174 191 179 153" stroke="#29272c" stroke-width="16" stroke-linecap="round" fill="none"/>
@@ -361,6 +362,3 @@ seasonView()
 window.addEventListener('pageshow',seasonView)
 
 setInterval(()=>{if((!ls.season||ls.season==='-1')&&Number(document.body.dataset.season)!==monthSeason())seasonView()},60000)
-
-
-

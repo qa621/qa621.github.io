@@ -9,6 +9,7 @@ module.exports=async(req,res)=>{
 res.setHeader('Content-Type','application/json');res.setHeader('Cache-Control','no-store')
 try{
 check(req.headers.host==='127.0.0.1:'+req.socket.localPort)
+if(/^\/folio\/[a-f0-9-]{36}$/.test(req.url)){const img=get(req.url);check(img);res.setHeader('Content-Type','image/webp');return res.end(Buffer.from(img,'base64'))}
 check(req.method==='POST'&&req.headers.origin==='http://'+req.headers.host&&req.headers['content-type']==='application/json')
 let data=''
 req.setEncoding('utf8')
@@ -17,6 +18,7 @@ let {op,name,password,posts,id,body,parent,post,links}=JSON.parse(data)
 let sid=req.headers.cookie?.match(/(?:^|; )qiu=([a-f0-9]+)/)?.[1],session=get('s:'+sid)
 let user=session?.end>Date.now()?session.user:null
 const accounts=get('accounts')||[],comments=get('comments')||[]
+if(op==='folio'){const img=JSON.parse(data).image;check(user?.admin&&/^UklGR[A-Za-z0-9+/=]+$/.test(img));const path='/folio/'+c.randomUUID();set(path,img);return res.end(JSON.stringify({path}))}
 if(op==='register'||op==='login'){
 check(typeof name==='string'&&/^[\p{L}\d_-]{2,24}$/u.test(name)&&typeof password==='string'&&password.length>=8&&password.length<=128,'用户名 2–24 字，密码 8–128 位')
 let a=accounts.find(x=>x.name===name),salt=a?.salt||rand(),hash=c.scryptSync(password,salt,64).toString('hex')

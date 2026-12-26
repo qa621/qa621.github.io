@@ -38,8 +38,8 @@ function editor(id,r,fresh=false){
  const d=draft={id:r?.id||crypto.randomUUID(),key,editing:r?r.payload.editing:id,revision:r?.revision||0,pending:Promise.resolve(),markdown:p.markdown!=null}
  main.innerHTML=`<section class="box" id="editor">
  <div class="row flow"><h2>写文章</h2><a class="soft" href="#drafts">草稿箱</a><span id="state"></span></div>
- <input id="title" placeholder="文章标题"><div class="row"><select id="kind">${types.map(x=>'<option>'+x+'</option>').join('')}</select><select id="cover"><option>窗边</option><option>书桌</option><option>雪天</option></select></div>
- <input id="tags" placeholder="标签，用空格分隔">
+ <input id="title" placeholder="文章标题"><div class="row"><select id="kind">${types.map(x=>'<option>'+x+'</option>').join('')}</select><select hidden id="cover"><option>窗边</option><option>书桌</option><option>雪天</option></select></div>
+ <input id="summary" placeholder="摘要（可选）"><input id="tags" placeholder="标签，用空格分隔">
  <div class="row flow"><button id="switchMode" class="soft" onclick="switchMode()"></button><div class="row flow" id="richTools">${['bold','italic','underline','heading-2','list','code'].map((x,i)=>'<button aria-label="'+x+'" onmousedown="event.preventDefault()" onclick="formatText('+i+')">'+icon(x)+'</button>').join('')}</div>
  <label>插图<input hidden type="file" accept="image/*" onchange="insertPic(this.files[0]);this.value=''"></label></div>
  <div id="body" contenteditable="true"></div><textarea id="md" rows="12" placeholder="输入 Markdown…"></textarea>
@@ -47,12 +47,15 @@ function editor(id,r,fresh=false){
  <div id="live" hidden></div>
  <label><input id="privateNote" type="checkbox" style="width:auto"> 私人笔记（不进入公开文章列表）</label>
  <div class="row flow"><button class="primary" id="publishBtn" onclick="publish()"></button><button id="copyBtn" onclick="copyText(markdownText())">复制 Markdown</button></div></section>`
- d.el=$('#editor')
+ d.el=$('#editor');$('#summary').value=p.summary||''
  $('#title').value=p.title;$('#tags').value=p.tags;$('#kind').selectedIndex=p.k;$('#cover').selectedIndex=p.img
  $('#body').innerHTML=clean(p.body);$('#md').value=p.markdown||'';$('#privateNote').checked=!!r?.private
  d.el.oninput=()=>save(false)
  d.el.onpaste=e=>{if(e.clipboardData.files.length){e.preventDefault();insertPic(e.clipboardData.files[0])}}
  refreshEditor();paint()
+ d.el.insertAdjacentHTML('beforeend','<small id=words></small>')
+ const count=()=>$('#words').textContent=plain(read().body).replace(/\s/g,'').length+' 字'
+ d.el.addEventListener('input',count);count()
 }
 function refreshEditor(){
  const m=draft.markdown,v=$('#privateNote').checked
@@ -72,7 +75,7 @@ function formatText(i){$('#body').focus();document.execCommand(['bold','italic',
 function markdownText(){return draft.markdown?$('#md').value:toMD($('#body').innerHTML)}
 function read(){
  const md=draft.markdown?$('#md').value:undefined
- return {id:draft.editing??Date.now(),title:$('#title').value.trim(),tags:$('#tags').value.trim(),body:md===undefined?clean($('#body').innerHTML):mdBody(md),markdown:md,k:$('#kind').selectedIndex,img:$('#cover').selectedIndex,date:today()}
+ return {summary:$("#summary").value.trim(),id:draft.editing??Date.now(),title:$('#title').value.trim(),tags:$('#tags').value.trim(),body:md===undefined?clean($('#body').innerHTML):mdBody(md),markdown:md,k:$('#kind').selectedIndex,img:$('#cover').selectedIndex,date:today()}
 }
 function save(now=false){
  const d=draft,payload={...read(),editing:d.editing}
